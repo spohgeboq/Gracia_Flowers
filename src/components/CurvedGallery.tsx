@@ -37,13 +37,31 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  // On-demand inertial lerp loop: runs ONLY while moving and stops cleanly when settled (0% idle CPU!)
+  const stopLoop = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+  }, []);
+
+  // Direct single-frame position commit used in Focus mode so CSS drives ONE clean 420ms GPU glide (zero rAF vs CSS fight!)
+  const commitPosImmediate = useCallback(
+    (nextPos: number) => {
+      stopLoop();
+      targetPosRef.current = nextPos;
+      currentPosRef.current = nextPos;
+      setDisplayPos(nextPos);
+    },
+    [stopLoop]
+  );
+
+  // On-demand inertial lerp loop used ONLY in free 3D-corridor mode (where CSS transform transition is disabled)
   const kickLoop = useCallback(() => {
     if (rafRef.current) return;
     const tick = () => {
       const diff = targetPosRef.current - currentPosRef.current;
-      if (Math.abs(diff) > 0.001) {
-        currentPosRef.current += diff * 0.14;
+      if (Math.abs(diff) > 0.002) {
+        currentPosRef.current += diff * 0.22;
         setDisplayPos(currentPosRef.current);
         rafRef.current = requestAnimationFrame(tick);
       } else {
@@ -56,13 +74,8 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
-    };
-  }, [viewMode]);
+    return () => stopLoop();
+  }, [viewMode, stopLoop]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -78,14 +91,15 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     (dir: 1 | -1) => {
       if (focusedIdx !== null) {
         const nextIdx = (focusedIdx + dir + count) % count;
+        const nextPos = Math.round(targetPosRef.current) + dir;
         setFocusedIdx(nextIdx);
-        targetPosRef.current += dir;
+        commitPosImmediate(nextPos);
       } else {
         targetPosRef.current = Math.round(targetPosRef.current) + dir;
+        kickLoop();
       }
-      kickLoop();
     },
-    [focusedIdx, count, kickLoop]
+    [focusedIdx, count, commitPosImmediate, kickLoop]
   );
 
   const getRelativeOffset = (index: number, pos: number) => {
@@ -98,6 +112,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (viewMode !== 'gallery') return;
+    if ((e.target as HTMLElement)?.closest('button, a')) return;
     draggingRef.current = {
       active: true,
       startX: e.clientX,
@@ -123,7 +138,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     const moved = draggingRef.current.moved;
     draggingRef.current.active = false;
     if (moved && focusedIdx === null) {
-      targetPosRef.current = Math.round(targetPosRef.current * 2) / 2;
+      targetPosRef.current = Math.round(targetPosRef.current);
       kickLoop();
     }
   };
@@ -145,8 +160,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     }
 
     const rel = getRelativeOffset(idx, currentPosRef.current);
-    targetPosRef.current = currentPosRef.current + rel;
-    kickLoop();
+    commitPosImmediate(currentPosRef.current + rel);
     setFocusedIdx(idx);
   };
 
@@ -175,7 +189,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          className="relative min-h-[100svh] sm:min-h-[106dvh] w-full flex flex-col justify-between pt-20 sm:pt-24 pb-20 sm:pb-24 select-none cursor-grab active:cursor-grabbing"
+          className="relative min-h-[100svh] sm:min-h-[106dvh] w-full flex flex-col justify-between pt-20 sm:pt-24 pb-20 sm:pb-24 select-none touch-pan-y cursor-grab active:cursor-grabbing"
         >
           {/* Left Side Circular Walk Arrows */}
           <div
@@ -215,7 +229,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
                 const isFocused = focusedIdx === idx;
                 const inFocusMode = focusedIdx !== null;
 
-                if (abs > (isMobile ? 2.2 : 3.6)) return null;
+                if (abs > (isMobile ? 2.8 : 3.6)) return null;
 
                 let tx = 0;
                 let tz = 0;
@@ -224,12 +238,12 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
                 let opacity = 1;
 
                 if (inFocusMode) {
-                  const spacing = isMobile ? 290 : 410;
+                  const spacing = isMobile ? 280 : 410;
                   tx = rel * spacing;
-                  tz = isFocused ? 70 : -110 - abs * 35;
-                  rotY = isFocused ? 0 : rel * -8;
-                  scale = isFocused ? (isMobile ? 1.04 : 1.1) : 0.84;
-                  opacity = isFocused ? 1 : abs <= 1.4 ? 0.56 : 0.14;
+                  tz = isMobile ? 0 : isFocused ? 70 : -110 - abs * 35;
+                  rotY = isMobile ? 0 : isFocused ? 0 : rel * -8;
+                  scale = isFocused ? (isMobile ? 1.03 : 1.1) : 0.84;
+                  opacity = isFocused ? 1 : abs <= 1.4 ? 0.52 : 0;
                 } else {
                   const angleStep = isMobile ? 0.56 : 0.42;
                   const theta = rel * angleStep;
@@ -255,8 +269,10 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
                       opacity,
                       zIndex,
                       transition: inFocusMode
-                        ? 'transform 680ms cubic-bezier(0.22,1,0.36,1), opacity 500ms ease'
-                        : 'opacity 300ms ease',
+                        ? isMobile
+                          ? 'transform 420ms cubic-bezier(0.22,1,0.36,1), opacity 320ms ease'
+                          : 'transform 540ms cubic-bezier(0.22,1,0.36,1), opacity 420ms ease'
+                        : 'opacity 250ms ease',
                     }}
                     className="absolute flex flex-col items-center will-change-transform"
                   >
