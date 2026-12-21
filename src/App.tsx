@@ -17,6 +17,7 @@ import { buildQuickConsultUrl } from './utils/whatsapp';
 function GraciaAppShell() {
   const { toast } = useCart();
   const [heroIndex, setHeroIndex] = useState(0);
+  const [heroReady, setHeroReady] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
   const [selectedBouquet, setSelectedBouquet] = useState<BouquetItem | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
@@ -65,13 +66,14 @@ function GraciaAppShell() {
   return (
     <div className="relative min-h-screen w-full overflow-x-clip">
       <div className="film-grain" aria-hidden="true" />
-      <IntroCurtain />
+      <IntroCurtain onReady={() => setHeroReady(true)} />
 
       <Navbar activeSection={activeSection} isDarkTheme={isDarkNavbar} />
 
       <main>
         <HeroStoryFlow
           activeIndex={heroIndex}
+          isReady={heroReady}
           onChangeIndex={setHeroIndex}
           onOpenBouquet={openBouquet}
         />

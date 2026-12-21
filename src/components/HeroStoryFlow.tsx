@@ -27,6 +27,7 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface HeroStoryFlowProps {
   activeIndex: number;
+  isReady: boolean;
   onChangeIndex: (idx: number) => void;
   onOpenBouquet: (bouquet: BouquetItem, rect?: DOMRect) => void;
 }
@@ -94,6 +95,7 @@ const mod = (n: number, m: number) => ((n % m) + m) % m;
 
 export function HeroStoryFlow({
   activeIndex,
+  isReady,
   onChangeIndex,
   onOpenBouquet,
 }: HeroStoryFlowProps) {
@@ -161,14 +163,14 @@ export function HeroStoryFlow({
   );
 
   useEffect(() => {
-    if (!autoplay || scrollEngaged) return;
+    if (!autoplay || scrollEngaged || !isReady) return;
     const id = window.setInterval(() => {
       if (document.hidden) return;
       if (Date.now() - lastInteractRef.current < 6000) return;
       setTrackIndex((t) => t + 1);
     }, 5400);
     return () => window.clearInterval(id);
-  }, [autoplay, scrollEngaged]);
+  }, [autoplay, scrollEngaged, isReady]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -398,6 +400,9 @@ export function HeroStoryFlow({
             <img
               src={active.cutoutImage}
               alt={active.name}
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
               draggable={false}
               className="w-full h-full object-contain drop-shadow-[0_28px_42px_rgba(33,23,26,0.2)]"
             />
@@ -463,6 +468,9 @@ export function HeroStoryFlow({
               <img
                 src={p.src}
                 alt=""
+                loading="eager"
+                decoding="async"
+                fetchPriority="low"
                 draggable={false}
                 className="w-full h-full object-contain petal-drift"
                 style={
@@ -597,6 +605,9 @@ export function HeroStoryFlow({
                 <img
                   src={bouquet.cutoutImage}
                   alt={bouquet.name}
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority={abs <= 1 ? 'high' : 'auto'}
                   draggable={false}
                   className={`relative w-full h-full object-contain transition-transform duration-500 ${
                     isCenter

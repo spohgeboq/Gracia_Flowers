@@ -269,6 +269,9 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
                         <img
                           src={bouquet.editorialImage}
                           alt={bouquet.name}
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
                           draggable={false}
                           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                         />

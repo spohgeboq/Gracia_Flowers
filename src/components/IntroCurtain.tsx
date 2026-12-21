@@ -1,6 +1,35 @@
 import { useEffect, useState } from 'react';
+import { HERO_BOUQUETS } from '../data/catalog';
 
-export function IntroCurtain() {
+const CRITICAL_HERO_SRCS = [
+  ...HERO_BOUQUETS.map((b) => b.cutoutImage),
+  '/images/stem-garden-rose-cutout.webp',
+  '/images/stem-ranunculus-cutout.webp',
+  '/images/stem-hydrangea-cutout.webp',
+  '/images/stem-spray-rose-cutout.webp',
+];
+
+function preloadAndDecode(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(resolve).catch(resolve);
+      } else {
+        resolve();
+      }
+    };
+    img.onerror = () => resolve();
+    img.src = src;
+  });
+}
+
+interface IntroCurtainProps {
+  onReady?: () => void;
+}
+
+export function IntroCurtain({ onReady }: IntroCurtainProps) {
   const [stage, setStage] = useState<'visible' | 'exiting' | 'done'>(() => {
     if (
       typeof window !== 'undefined' &&
@@ -10,31 +39,70 @@ export function IntroCurtain() {
     }
     return 'visible';
   });
+  const [progress, setProgress] = useState(12);
 
   useEffect(() => {
-    if (stage === 'done') return;
-    const t1 = window.setTimeout(() => setStage('exiting'), 860);
-    const t2 = window.setTimeout(() => setStage('done'), 1540);
+    if (stage === 'done') {
+      onReady?.();
+      return;
+    }
+
+    let cancelled = false;
+    let loaded = 0;
+    const total = CRITICAL_HERO_SRCS.length;
+
+    const minReveal = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, 680)
+    );
+    const maxCap = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, 3600)
+    );
+
+    const allHeroImages = Promise.all(
+      CRITICAL_HERO_SRCS.map((src) =>
+        preloadAndDecode(src).then(() => {
+          loaded += 1;
+          if (!cancelled) {
+            setProgress(Math.max(18, Math.round((loaded / total) * 100)));
+          }
+        })
+      )
+    );
+
+    // Wait for ALL Hero bouquets to decode (at least 680ms, capped at 3.6s)
+    // so the 3D arc never appears half-empty with lonely floor shadows.
+    Promise.race([Promise.all([minReveal, allHeroImages]), maxCap]).then(() => {
+      if (cancelled) return;
+      setProgress(100);
+      setStage('exiting');
+      onReady?.();
+      window.setTimeout(() => {
+        if (!cancelled) setStage('done');
+      }, 650);
+    });
+
     return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
+      cancelled = true;
     };
-  }, [stage]);
+  }, [stage === 'done']);
 
   if (stage === 'done') return null;
 
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[80] flex items-center justify-center bg-[#F7F2EC] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[80] flex items-center justify-center bg-[#F7F2EC] transition-all duration-600 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         stage === 'exiting'
-          ? 'opacity-0 -translate-y-4 pointer-events-none'
+          ? 'opacity-0 -translate-y-3 pointer-events-none'
           : 'opacity-100 translate-y-0'
       }`}
     >
       <button
         type="button"
-        onClick={() => setStage('done')}
+        onClick={() => {
+          onReady?.();
+          setStage('done');
+        }}
         className="absolute top-5 right-5 px-4 py-1.5 rounded-full bg-[#21171A]/7 text-[#21171A]/70 text-[11px] font-mono-meta uppercase tracking-[0.16em] hover:bg-[#21171A]/14 transition-colors cursor-pointer"
       >
         Пропустить
@@ -64,6 +132,14 @@ export function IntroCurtain() {
         <p className="font-mono-meta text-[10.5px] uppercase tracking-[0.28em] text-[#6F5F62]">
           flower shop · Астана · Жумабаева, 18
         </p>
+
+        {/* Hairline loading progress bar so slow connections feel intentional */}
+        <div className="mt-3 w-36 h-[2px] rounded-full bg-[#21171A]/10 overflow-hidden">
+          <div
+            className="h-full bg-[#21171A]/70 transition-all duration-300 ease-out"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
       </div>
     </div>
   );
