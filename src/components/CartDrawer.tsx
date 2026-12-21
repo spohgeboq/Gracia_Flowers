@@ -64,7 +64,7 @@ export function CartDrawer() {
       {/* Backdrop */}
       <div
         onClick={closeCart}
-        className="absolute inset-0 bg-[#1B1316]/65 backdrop-blur-sm"
+        className="absolute inset-0 bg-[#1B1316]/70 sm:bg-[#1B1316]/65 sm:backdrop-blur-sm"
       />
 
       {/* Slide-over Panel */}

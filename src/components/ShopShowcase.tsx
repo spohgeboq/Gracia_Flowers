@@ -154,7 +154,7 @@ export function ShopShowcase({ onOpenBouquet }: ShopShowcaseProps) {
                 onClick={(e) =>
                   onOpenBouquet(bouquet, e.currentTarget.getBoundingClientRect())
                 }
-                className="group relative flex flex-col rounded-[26px] bg-white/78 border border-[#21171A]/8 overflow-hidden transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_50px_rgba(33,23,26,0.09)] cursor-pointer"
+                className="catalog-card-cv group relative flex flex-col rounded-[26px] bg-white/82 border border-[#21171A]/8 overflow-hidden transition-transform duration-300 md:hover:-translate-y-1 md:hover:shadow-[0_24px_50px_rgba(33,23,26,0.09)] cursor-pointer"
               >
                 {/* Framed Image Plane */}
                 <div
@@ -169,9 +169,9 @@ export function ShopShowcase({ onOpenBouquet }: ShopShowcaseProps) {
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
                   />
 
-                  {/* Top Badges */}
+                  {/* Top Badges — crisp matte silk without expensive per-card backdrop-blur */}
                   <div className="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-                    <span className="px-3 py-1 rounded-full bg-[#F7F2EC]/88 backdrop-blur-md text-[10px] font-mono-meta uppercase tracking-[0.15em] text-[#21171A]/82">
+                    <span className="px-3 py-1 rounded-full bg-[#F7F2EC]/94 text-[10px] font-mono-meta uppercase tracking-[0.15em] text-[#21171A]/85 shadow-xs">
                       {bouquet.badge ?? bouquet.categoryLabel}
                     </span>
 
@@ -179,10 +179,10 @@ export function ShopShowcase({ onOpenBouquet }: ShopShowcaseProps) {
                       type="button"
                       onClick={(e) => handleQuickAdd(e, bouquet)}
                       aria-label={`Добавить «${bouquet.name}» в корзину`}
-                      className={`w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md transition-all duration-300 active:scale-90 cursor-pointer shadow-sm ${
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 active:scale-90 cursor-pointer shadow-sm ${
                         isJustAdded
                           ? 'bg-[#21171A] text-[#DFC3A3] scale-105'
-                          : 'bg-[#F7F2EC]/90 text-[#21171A] hover:bg-[#21171A] hover:text-[#F7F2EC]'
+                          : 'bg-[#F7F2EC]/95 text-[#21171A] hover:bg-[#21171A] hover:text-[#F7F2EC]'
                       }`}
                     >
                       {isJustAdded ? (

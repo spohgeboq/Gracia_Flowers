@@ -37,22 +37,30 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  useEffect(() => {
-    if (viewMode !== 'gallery') return;
-    let mounted = true;
+  // On-demand inertial lerp loop: runs ONLY while moving and stops cleanly when settled (0% idle CPU!)
+  const kickLoop = useCallback(() => {
+    if (rafRef.current) return;
     const tick = () => {
-      if (!mounted) return;
       const diff = targetPosRef.current - currentPosRef.current;
-      if (Math.abs(diff) > 0.0008) {
-        currentPosRef.current += diff * 0.11;
+      if (Math.abs(diff) > 0.001) {
+        currentPosRef.current += diff * 0.14;
         setDisplayPos(currentPosRef.current);
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        currentPosRef.current = targetPosRef.current;
+        setDisplayPos(currentPosRef.current);
+        rafRef.current = 0;
       }
-      rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
     return () => {
-      mounted = false;
-      cancelAnimationFrame(rafRef.current);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, [viewMode]);
 
@@ -75,8 +83,9 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
       } else {
         targetPosRef.current = Math.round(targetPosRef.current) + dir;
       }
+      kickLoop();
     },
-    [focusedIdx, count]
+    [focusedIdx, count, kickLoop]
   );
 
   const getRelativeOffset = (index: number, pos: number) => {
@@ -104,8 +113,9 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
       draggingRef.current.moved = true;
       if (focusedIdx !== null) setFocusedIdx(null);
     }
-    const sensitivity = isMobile ? 220 : 340;
+    const sensitivity = isMobile ? 200 : 340;
     targetPosRef.current = draggingRef.current.startPos - dx / sensitivity;
+    kickLoop();
   };
 
   const handlePointerUp = () => {
@@ -114,6 +124,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
     draggingRef.current.active = false;
     if (moved && focusedIdx === null) {
       targetPosRef.current = Math.round(targetPosRef.current * 2) / 2;
+      kickLoop();
     }
   };
 
@@ -135,6 +146,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
 
     const rel = getRelativeOffset(idx, currentPosRef.current);
     targetPosRef.current = currentPosRef.current + rel;
+    kickLoop();
     setFocusedIdx(idx);
   };
 
@@ -203,7 +215,7 @@ export function CurvedGallery({ onOpenBouquet }: CurvedGalleryProps) {
                 const isFocused = focusedIdx === idx;
                 const inFocusMode = focusedIdx !== null;
 
-                if (abs > 3.6) return null;
+                if (abs > (isMobile ? 2.2 : 3.6)) return null;
 
                 let tx = 0;
                 let tz = 0;

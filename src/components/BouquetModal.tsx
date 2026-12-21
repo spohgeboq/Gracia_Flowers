@@ -70,7 +70,8 @@ export function BouquetModal({
 
     const imgBox = imageBoxRef.current;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (imgBox && originRect && !reduced) {
+    const isSmallTouch = window.innerWidth < 768;
+    if (imgBox && originRect && !reduced && !isSmallTouch) {
       const targetRect = imgBox.getBoundingClientRect();
       if (targetRect.width > 0 && originRect.width > 0) {
         const dx =
@@ -197,7 +198,7 @@ export function BouquetModal({
       }`}
     >
       {/* Top Modal Header */}
-      <div className="sticky top-0 z-30 h-16 sm:h-18 px-4 sm:px-8 lg:px-12 border-b border-white/10 bg-[#1B1316]/92 backdrop-blur-xl flex items-center justify-between">
+      <div className="sticky top-0 z-30 h-16 sm:h-18 px-4 sm:px-8 lg:px-12 border-b border-white/10 bg-[#1B1316]/96 sm:bg-[#1B1316]/92 sm:backdrop-blur-xl flex items-center justify-between">
         <button
           type="button"
           onClick={onClose}

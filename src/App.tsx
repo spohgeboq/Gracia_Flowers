@@ -24,7 +24,9 @@ function GraciaAppShell() {
 
   useEffect(() => {
     const ids = ['hero', 'story', 'gallery', 'shop', 'builder', 'boutique'];
-    const updateActive = () => {
+    let rafId = 0;
+    const measure = () => {
+      rafId = 0;
       const probeY = window.innerHeight * 0.34;
       for (const id of ids) {
         const el = document.getElementById(id);
@@ -36,12 +38,16 @@ function GraciaAppShell() {
         }
       }
     };
-    updateActive();
-    window.addEventListener('scroll', updateActive, { passive: true });
-    window.addEventListener('resize', updateActive, { passive: true });
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', updateActive);
-      window.removeEventListener('resize', updateActive);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     };
   }, []);
 

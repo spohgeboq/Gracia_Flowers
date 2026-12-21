@@ -333,6 +333,7 @@ export function HeroStoryFlow({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement)?.closest('button, a')) return;
     swipeStartRef.current = { x: e.clientX, y: e.clientY };
   };
 
@@ -356,7 +357,9 @@ export function HeroStoryFlow({
     window.scrollTo({ top: topAbs + frac * scrollable, behavior: 'smooth' });
   };
 
-  const slidingSlots = [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+  // On mobile only render 5 slots (-2..2) to keep GPU layers ultra-light
+  const slotOffsets = isMobile ? [-2, -1, 0, 1, 2] : [-3, -2, -1, 0, 1, 2, 3];
+  const slidingSlots = slotOffsets.map((offset) => {
     const slotKey = trackIndex + offset;
     const bouquet = HERO_BOUQUETS[mod(slotKey, count)];
     return { slotKey, offset, bouquet };
@@ -374,7 +377,7 @@ export function HeroStoryFlow({
       ref={flowRef}
       onPointerMove={handlePointerMove}
       style={{ backgroundColor: active.pastelBg }}
-      className="relative w-full overflow-x-clip transition-colors duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className="relative w-full overflow-x-clip transition-colors duration-500 sm:duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
     >
       {/* SHARED STICKY DROP BOUQUET */}
       <div
@@ -404,7 +407,7 @@ export function HeroStoryFlow({
               decoding="sync"
               fetchPriority="high"
               draggable={false}
-              className="w-full h-full object-contain drop-shadow-[0_28px_42px_rgba(33,23,26,0.2)]"
+              className="w-full h-full object-contain sm:drop-shadow-[0_24px_38px_rgba(33,23,26,0.18)]"
             />
           </div>
         </div>
@@ -489,7 +492,7 @@ export function HeroStoryFlow({
         <div className="relative z-20 flex items-center justify-center px-4">
           <div
             key={active.id}
-            className="animate-exhale inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-4 py-1.5 rounded-full bg-white/45 backdrop-blur-md text-[10.5px] sm:text-[11px] font-mono-meta uppercase tracking-[0.17em] text-[#21171A]/82"
+            className="animate-exhale inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-4 py-1.5 rounded-full bg-white/80 sm:bg-white/45 sm:backdrop-blur-md text-[10.5px] sm:text-[11px] font-mono-meta uppercase tracking-[0.17em] text-[#21171A]/82"
           >
             <span
               className="w-1.5 h-1.5 rounded-full transition-colors duration-700"
@@ -501,19 +504,19 @@ export function HeroStoryFlow({
           </div>
         </div>
 
-        {/* Infinite 7-Slot 3D Arc Stage */}
+        {/* Infinite 3D Arc Stage — pure GPU transform+opacity transitions (zero filter:blur jank!) */}
         <div
           ref={sideFanRef}
           className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center will-change-transform"
-          style={{ perspective: '1350px' }}
+          style={isMobile ? undefined : { perspective: '1350px' }}
         >
           {slidingSlots.map(({ slotKey, offset, bouquet }) => {
             const abs = Math.abs(offset);
             const isCenter = offset === 0;
-            const isOffstage = abs >= 3;
+            const isOffstage = isMobile ? abs >= 2 : abs >= 3;
 
             const xVW = isMobile
-              ? offset * 48
+              ? offset * 52
               : abs === 0
                 ? 0
                 : abs === 1
@@ -525,48 +528,60 @@ export function HeroStoryFlow({
               abs === 0
                 ? heroRestY
                 : abs === 1
-                  ? heroRestY + (isMobile ? 28 : 34)
+                  ? heroRestY + (isMobile ? 24 : 34)
                   : abs === 2
-                    ? heroRestY + (isMobile ? 74 : 88)
+                    ? heroRestY + (isMobile ? 64 : 88)
                     : heroRestY + 130;
-            const zPX = abs === 0 ? 0 : abs === 1 ? -90 : abs === 2 ? -210 : -320;
-            const rotY = offset * (isMobile ? -10 : -13);
-            const rotZ = offset * (isMobile ? 5 : 6.2);
+            const zPX = isMobile
+              ? 0
+              : abs === 0
+                ? 0
+                : abs === 1
+                  ? -90
+                  : abs === 2
+                    ? -210
+                    : -320;
+            const rotY = isMobile ? 0 : offset * -13;
+            const rotZ = offset * (isMobile ? 4.5 : 6.2);
             const scale = isCenter
               ? isMobile
                 ? 0.96
                 : 1.0
               : abs === 1
-                ? 0.74
+                ? 0.72
                 : abs === 2
                   ? 0.54
                   : 0.38;
 
             const opacity = isOffstage
               ? 0
-              : isMobile && abs > 1
-                ? 0
-                : isCenter
-                  ? scrollEngaged
-                    ? 0
-                    : 1
-                  : abs === 1
-                    ? 0.92
-                    : 0.66;
+              : isCenter
+                ? scrollEngaged
+                  ? 0
+                  : 1
+                : abs === 1
+                  ? isMobile
+                    ? 0.85
+                    : 0.92
+                  : 0.64;
 
-            const blur = abs === 0 ? 0 : abs === 1 ? 0.6 : abs === 2 ? 2.2 : 5;
             const zIndex = 30 - abs * 7;
 
-            const px = scrollEngaged ? 0 : isCenter ? pointer.x * 10 : pointer.x * 5;
-            const py = scrollEngaged ? 0 : isCenter ? pointer.y * 6 : pointer.y * 3;
+            const px =
+              isMobile || scrollEngaged ? 0 : isCenter ? pointer.x * 10 : pointer.x * 5;
+            const py =
+              isMobile || scrollEngaged ? 0 : isCenter ? pointer.y * 6 : pointer.y * 3;
 
-            const interactive = !isOffstage && (!isMobile || abs <= 1) && !scrollEngaged;
+            const interactive = !isOffstage && !scrollEngaged;
+            const transformStr = isMobile
+              ? `translate3d(${xVW}vw, ${yPX}px, 0px) rotate(${rotZ}deg) scale(${scale})`
+              : `translate3d(calc(${xVW}vw + ${px}px), calc(${yPX}px + ${py}px), ${zPX}px) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`;
 
             return (
               <button
                 key={slotKey}
                 type="button"
-                aria-hidden={isOffstage || (isMobile && abs > 1)}
+                aria-hidden={isOffstage}
                 tabIndex={interactive ? 0 : -1}
                 aria-label={
                   isCenter
@@ -582,24 +597,25 @@ export function HeroStoryFlow({
                   }
                 }}
                 style={{
-                  transform: `translate3d(calc(${xVW}vw + ${px}px), calc(${yPX}px + ${py}px), ${zPX}px) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`,
+                  transform: transformStr,
                   opacity,
                   zIndex,
-                  filter: blur ? `blur(${blur}px)` : 'none',
                   pointerEvents: interactive ? 'auto' : 'none',
                   transition: scrollEngaged
                     ? 'opacity 0ms linear'
-                    : 'transform 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 750ms cubic-bezier(0.22, 1, 0.36, 1), filter 800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    : isMobile
+                      ? 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1)'
+                      : 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), opacity 650ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
                 className="group absolute w-[240px] sm:w-[325px] lg:w-[390px] aspect-[3/4] flex items-center justify-center cursor-pointer focus:outline-none will-change-transform"
               >
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-[56%] h-7 rounded-full blur-md transition-opacity duration-700"
+                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-[56%] h-7 rounded-full sm:blur-md transition-opacity duration-500"
                   style={{
                     background:
-                      'radial-gradient(closest-side, rgba(33,23,26,0.24), transparent)',
-                    opacity: isCenter ? 0.82 : 0.4,
+                      'radial-gradient(closest-side, rgba(33,23,26,0.22), transparent)',
+                    opacity: isCenter ? 0.8 : 0.36,
                   }}
                 />
                 <img
@@ -609,10 +625,10 @@ export function HeroStoryFlow({
                   decoding="sync"
                   fetchPriority={abs <= 1 ? 'high' : 'auto'}
                   draggable={false}
-                  className={`relative w-full h-full object-contain transition-transform duration-500 ${
+                  className={`relative w-full h-full object-contain transition-transform duration-300 ${
                     isCenter
-                      ? 'drop-shadow-[0_28px_42px_rgba(33,23,26,0.2)] group-hover:scale-[1.03]'
-                      : 'drop-shadow-[0_14px_24px_rgba(33,23,26,0.12)] group-hover:scale-[1.05]'
+                      ? 'sm:drop-shadow-[0_24px_38px_rgba(33,23,26,0.18)] md:group-hover:scale-[1.03]'
+                      : 'sm:drop-shadow-[0_12px_20px_rgba(33,23,26,0.12)] md:group-hover:scale-[1.05]'
                   }`}
                 />
 
@@ -636,7 +652,7 @@ export function HeroStoryFlow({
               type="button"
               onClick={() => step(-1)}
               aria-label="Предыдущий букет"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/58 hover:bg-white/92 text-[#21171A] backdrop-blur-md flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
+              className="w-11 h-11 rounded-full bg-white/82 sm:bg-white/58 hover:bg-white/92 text-[#21171A] sm:backdrop-blur-md flex items-center justify-center transition-transform duration-200 hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" strokeWidth={1.85} />
             </button>
@@ -645,7 +661,7 @@ export function HeroStoryFlow({
               type="button"
               onClick={() => step(1)}
               aria-label="Следующий букет"
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white text-[#21171A] hover:scale-108 active:scale-95 flex items-center justify-center transition-all duration-300 shadow-[0_8px_24px_rgba(33,23,26,0.12)] cursor-pointer"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white text-[#21171A] hover:scale-108 active:scale-95 flex items-center justify-center transition-transform duration-200 shadow-[0_8px_24px_rgba(33,23,26,0.12)] cursor-pointer"
             >
               <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2} />
             </button>
@@ -683,7 +699,7 @@ export function HeroStoryFlow({
                       sharedBouquetRef.current?.getBoundingClientRect()
                     )
                   }
-                  className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-full bg-white/55 hover:bg-white/85 backdrop-blur-md text-[#21171A] text-[12px] sm:text-[13px] font-medium transition-all active:scale-95 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-full bg-white/82 sm:bg-white/55 hover:bg-white/90 sm:backdrop-blur-md text-[#21171A] text-[12px] sm:text-[13px] font-medium transition-transform active:scale-95 cursor-pointer shrink-0"
                 >
                   <span>Подробнее</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -859,7 +875,7 @@ export function HeroStoryFlow({
 
             <div
               key={currentBeat.num}
-              className="animate-exhale rounded-[24px] bg-white/62 backdrop-blur-xl border border-white/70 p-5 shadow-[0_14px_36px_rgba(33,23,26,0.08)]"
+              className="animate-exhale rounded-[24px] bg-white/88 border border-white/75 p-5 shadow-[0_12px_28px_rgba(33,23,26,0.08)]"
             >
               <h2 className="font-serif-editorial font-medium tracking-[-0.02em] leading-[1.02] text-[26px] text-[#21171A]">
                 {currentBeat.title}

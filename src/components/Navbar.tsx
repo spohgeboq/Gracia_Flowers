@@ -176,7 +176,7 @@ export function Navbar({ activeSection, isDarkTheme }: NavbarProps) {
         }`}
       >
         <div
-          className="absolute inset-0 bg-[#1B1316]/95 backdrop-blur-2xl"
+          className="absolute inset-0 bg-[#1B1316]/97"
           onClick={() => setMobileOpen(false)}
         />
         <div className="relative h-full flex flex-col justify-between px-6 pt-28 pb-10 text-[#F7F2EC]">
